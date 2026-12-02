@@ -209,7 +209,7 @@
   // запись со слотами
   var form = document.getElementById("bf");
   if (!form) return;
-  var OPEN = "10:00", CLOSE = "20:00", SLOT = 30, SITE = "anna-manicure", FB = {"apiKey": "AIzaSyAinAyz_jK387vEeD6NWthVQPxN4p-5yUo", "authDomain": "webstudio-booking.firebaseapp.com", "projectId": "webstudio-booking", "messagingSenderId": "1064743757176", "appId": "1:1064743757176:web:f7d129da5a0bfdeea3548d"};
+  var OPEN = "10:00", CLOSE = "20:00", SLOT = 30, SITE = "anna-manicure", FB = {"apiKey": "AIzaSyAinAyz_jK387vEeD6NWthVQPxN4p-5yUo", "authDomain": "webstudio-booking.firebaseapp.com", "projectId": "webstudio-booking", "messagingSenderId": "1064743757176", "appId": "1:1064743757176:web:f7d129da5a0bfdeea3548d"}, BOT = null;
   var MASTERS = [{"id": "m1", "name": "Айгерим"}, {"id": "m2", "name": "Дана"}, {"id": "m3", "name": "Алия"}];
   var WD = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
   var days = document.getElementById("days"), times = document.getElementById("times");
@@ -313,11 +313,13 @@
     for (var t = m; t < m + d; t += SLOT) ids.push(SITE + "_" + mid + "_" + date + "_" + hhmm(t));
     var batch = fs.writeBatch(db);
     ids.forEach(function (id, k) { batch.set(fs.doc(db, "slots", id), { site: SITE, m: mid, date: date, t: hhmm(m + k * SLOT), b: ids[0] }); });
-    batch.set(fs.doc(db, "bookings", ids[0]), {
+    // секретный код записи: по нему клиент подключает напоминание в Telegram
+    var rk = BOT ? Array.from(crypto.getRandomValues(new Uint8Array(16)), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("") : "";
+    batch.set(fs.doc(db, "bookings", ids[0]), Object.assign(rk ? { rk: rk } : {}, {
       site: SITE, m: mid, master: masterName(mid), date: date, t: hhmm(m), duration: d,
       svc: f["service"].value.slice(0, 120), name: f["name"].value.trim().slice(0, 60),
       phone: f["phone"].value.trim().slice(0, 30), slots: ids, status: "new", createdAt: fs.serverTimestamp()
-    });
+    }));
     btn.disabled = true; msg.textContent = "Записываем…";
     batch.commit().then(function () {
       msg.textContent = ""; msg.dataset.state = "ok";
@@ -326,7 +328,15 @@
       var a = document.createElement("a");
       a.href = waLink(bookingText(f, masterName(mid), label, time)); a.target = "_blank";
       a.textContent = "Написать нам в WhatsApp (по желанию)";
-      msg.appendChild(ok); msg.appendChild(a);
+      msg.appendChild(ok);
+      if (BOT) {
+        fetch(BOT.url + "/new", { method: "POST", body: ids[0], keepalive: true }).catch(function () {});
+        var t = document.createElement("a");
+        t.href = "https://t.me/" + BOT.username + "?start=c_" + rk; t.target = "_blank";
+        t.textContent = "Напомнить мне в Telegram";
+        msg.appendChild(t);
+      }
+      msg.appendChild(a);
       form.reset(); Array.prototype.forEach.call(days.children, function (c) { c.classList.remove("on"); });
       times.innerHTML = ""; fDate.value = fTime.value = ""; curDay = null; btn.disabled = false;
     }).catch(function () {

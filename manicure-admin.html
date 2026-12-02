@@ -69,7 +69,8 @@
   </form>
 
   <div id="panel" class="hide">
-    <div class="row"><button id="refresh">Обновить</button><button id="logout">Выйти</button></div>
+    <div class="row"><button id="refresh">Обновить</button><button id="logout">Выйти</button><button id="tgBtn" class="hide">Подключить Telegram</button></div>
+    <p class="muted" id="tgLink"></p>
     <h2>Ближайшие записи <span class="count" id="count"></span></h2>
     <div id="list"></div>
 
@@ -90,10 +91,11 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, getDocs, writeBatch, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, query, where, getDocs, writeBatch, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const FB = {"apiKey": "AIzaSyAinAyz_jK387vEeD6NWthVQPxN4p-5yUo", "authDomain": "webstudio-booking.firebaseapp.com", "projectId": "webstudio-booking", "messagingSenderId": "1064743757176", "appId": "1:1064743757176:web:f7d129da5a0bfdeea3548d"}, SITE = "anna-manicure", SLOT = 30;
 const MASTERS = [{"id": "m1", "name": "Айгерим"}, {"id": "m2", "name": "Дана"}, {"id": "m3", "name": "Алия"}];
+const BOT = null;
 const $ = (id) => document.getElementById(id);
 const pad = (n) => (n < 10 ? "0" : "") + n;
 const mins = (s) => +s.split(":")[0] * 60 + +s.split(":")[1];
@@ -139,6 +141,15 @@ $("login").addEventListener("submit", (e) => {
 });
 $("logout").onclick = () => signOut(auth);
 $("refresh").onclick = () => load();
+if (BOT) $("tgBtn").classList.remove("hide");
+$("tgBtn").onclick = async () => {
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
+  try {
+    await setDoc(doc(db, "tglinks", code), { site: SITE, createdAt: serverTimestamp() });
+    const a = el("a", "Открыть бота и нажать «Старт»"); a.href = "https://t.me/" + BOT.username + "?start=m_" + code; a.target = "_blank";
+    $("tgLink").textContent = ""; $("tgLink").appendChild(a);
+  } catch (err) { $("tgLink").textContent = "Не удалось создать ссылку."; }
+};
 
 onAuthStateChanged(auth, (user) => {
   $("login").classList.toggle("hide", !!user);
@@ -178,14 +189,19 @@ function renderBookings(list) {
     info.appendChild(el("div", (b.master ? "Мастер: " + b.master + " · " : "") + b.phone, "muted"));
     head.appendChild(el("div", clock(b.t), "time")); head.appendChild(info);
     const tel = el("a", "Позвонить", "act"); tel.href = "tel:" + b.phone.replace(/[^\d+]/g, "");
-    const wa = el("a", "WhatsApp", "act"); wa.href = "https://wa.me/" + b.phone.replace(/\D/g, "");
+    const wa = el("a", "Напомнить", "act"); wa.target = "_blank";
+    const num = b.phone.replace(/\D/g, "").replace(/^8(?=\d{10}$)/, "7");
+    wa.href = "https://wa.me/" + num + "?text=" + encodeURIComponent("Здравствуйте, " + b.name + "! Напоминаем о записи " +
+      b.date.split("-").reverse().join(".") + " в " + clock(b.t) + " (" + b.svc + "). Ждём вас!");
     const cancel = el("button", "Отменить", "danger");
     cancel.onclick = async () => {
       if (!confirm("Отменить запись " + b.name + "?")) return;
       const batch = writeBatch(db);
       b.slots.forEach((id) => batch.delete(doc(db, "slots", id)));
       batch.update(doc(db, "bookings", b.id), { status: "canceled" });
-      await batch.commit(); load();
+      await batch.commit();
+      if (BOT) fetch(BOT.url + "/cancel", { method: "POST", body: b.id, keepalive: true }).catch(() => {});
+      load();
     };
     const acts = el("div", undefined, "acts");
     acts.appendChild(tel); acts.appendChild(wa); acts.appendChild(cancel);
