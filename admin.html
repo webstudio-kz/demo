@@ -6,23 +6,55 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Записи — Barber Demo</title>
 <style>
-  :root { --accent:#1c7ed6; --bg:#0b0b0d; --text:#f2f2f2; --muted:#a3a3ad; --card:#17171b; --line:#26262c; }
+  :root { --accent:#1c7ed6; --bg:#0b0b0d; --text:#f2f2f2; --muted:#a3a3ad; --card:#17171b; --line:#2c2c33; color-scheme:dark; }
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;padding:16px}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:16px;line-height:1.5;padding:20px 14px 40px;overflow-wrap:break-word}
   .wrap{max-width:720px;margin:0 auto}
-  h1{font-size:22px;margin-bottom:4px}
-  h2{font-size:18px;margin:22px 0 8px}
+  :focus-visible{outline:2px solid var(--text);outline-offset:2px}
+  h1{font-size:24px;line-height:1.2;margin-bottom:6px}
+  h2{font-size:20px;margin:30px 0 10px;display:flex;align-items:center;gap:10px}
+  .count{min-width:30px;padding:2px 10px;border-radius:20px;background:var(--accent);color:#fff;font-size:15px;text-align:center}
+  .count:empty{display:none}
   .muted{color:var(--muted);font-size:14px}
-  input,select,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #2c2c33;background:var(--card);color:var(--text)}
-  button{cursor:pointer}
-  button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-  button.danger{border-color:#7a2630;color:#ff8a94}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
-  .day{margin-top:14px;font-weight:700}
+  #status[data-state="err"]{margin-top:8px;color:#ffd5d9;background:rgba(255,90,105,.12);border:1px solid #a63a46;border-radius:12px;padding:12px 14px;font-size:15px}
+  input,select,button,.act{font:inherit;font-size:16px;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  input,select{width:100%;min-width:0;background:var(--bg)}
+  input:focus,select:focus{border-color:var(--accent)}
+  button,.act{cursor:pointer;font-weight:600;transition:filter .2s,border-color .2s}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.main{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.danger{border-color:#7a2630;color:#ff8a94;background:transparent}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  .row>button{flex:1}
+  .box{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+  .box label{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;color:var(--muted);font-size:14px}
+  .box .full{grid-column:1 / -1}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+  .booking{display:block}
+  .head{display:flex;gap:14px;align-items:flex-start}
+  .head>div{min-width:0}
+  .time{flex:none;font-size:28px;font-weight:800;line-height:1.15;color:var(--accent);font-variant-numeric:tabular-nums}
+  .who{display:block;font-size:18px;line-height:1.3}
+  .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+  .acts>*{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 4px;font-size:15px;text-decoration:none}
+  .acts .act{background:var(--bg)}
+  .day{margin:20px 0 8px;font-weight:700;font-size:17px}
+  .day:first-child{margin-top:0}
+  .day::first-letter{text-transform:uppercase}
+  .blocked-text{flex:1;min-width:180px}
   a{color:var(--accent)}
-  .hide{display:none}
+  .hide{display:none !important}
   .canceled{opacity:.45;text-decoration:line-through}
+  @media(hover:hover){
+    button:not(:disabled):hover,.act:hover{filter:brightness(1.2);border-color:var(--accent)}
+  }
+  @media(min-width:600px){
+    .box{grid-template-columns:repeat(4,minmax(0,1fr))}
+    #login{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  }
+  @media(prefers-reduced-motion:reduce){
+    *{transition:none !important}
+  }
 </style>
 </head>
 <body>
@@ -30,25 +62,25 @@
   <h1>Записи: Barber Demo</h1>
   <p class="muted" id="status">Войдите, чтобы увидеть записи.</p>
 
-  <form id="login" class="row" style="margin-top:12px">
-    <input type="email" id="email" placeholder="Email" required autocomplete="username">
-    <input type="password" id="pass" placeholder="Пароль" required autocomplete="current-password">
-    <button class="main" type="submit">Войти</button>
+  <form id="login" class="box">
+    <label class="full">Email<input type="email" id="email" required autocomplete="username"></label>
+    <label class="full">Пароль<input type="password" id="pass" required autocomplete="current-password"></label>
+    <button class="main full" type="submit">Войти</button>
   </form>
 
   <div id="panel" class="hide">
     <div class="row"><button id="refresh">Обновить</button><button id="logout">Выйти</button></div>
-    <h2>Ближайшие записи</h2>
+    <h2>Ближайшие записи <span class="count" id="count"></span></h2>
     <div id="list"></div>
 
     <h2>Закрыть время</h2>
     <p class="muted">Выходной, перерыв, отпуск. Клиенты не смогут записаться на это время.</p>
-    <form id="blockForm" class="row">
-      <select id="bMaster"></select>
-      <input type="date" id="bDate" required>
-      <input type="time" id="bFrom" value="10:00">
-      <input type="time" id="bTo" value="21:00">
-      <button class="main" type="submit">Закрыть</button>
+    <form id="blockForm" class="box">
+      <label class="full">Мастер<select id="bMaster"></select></label>
+      <label class="full">Дата<input type="date" id="bDate" required></label>
+      <label>С<input type="time" id="bFrom" value="10:00"></label>
+      <label>До<input type="time" id="bTo" value="21:00"></label>
+      <button class="main full" type="submit">Закрыть время</button>
     </form>
     <h2>Закрытые периоды</h2>
     <div id="blocked"></div>
@@ -76,7 +108,22 @@ function el(tag, text, cls) {
   return e;
 }
 
-if (!FB) { $("status").textContent = "База записей не подключена."; $("login").classList.add("hide"); throw new Error("no firebase"); }
+// строка состояния; isError подсвечивает сообщение об ошибке
+function setStatus(text, isError) {
+  $("status").textContent = text;
+  $("status").dataset.state = isError ? "err" : "";
+}
+
+// "Сегодня · среда, 2 декабря" / "Завтра · ..." / "Пятница, 4 декабря"
+function dayTitle(date) {
+  const [y, m, d] = date.split("-").map(Number);
+  const day = new Date(y, m - 1, d), now = new Date();
+  const diff = Math.round((day - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+  const full = day.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
+  return diff === 0 ? "Сегодня · " + full : diff === 1 ? "Завтра · " + full : full;
+}
+
+if (!FB) { setStatus("База записей не подключена.", true);$("login").classList.add("hide"); throw new Error("no firebase"); }
 const app = initializeApp(FB), auth = getAuth(app), db = getFirestore(app);
 
 const mSel = $("bMaster");
@@ -86,9 +133,9 @@ $("bDate").min = todayIso();
 
 $("login").addEventListener("submit", (e) => {
   e.preventDefault();
-  $("status").textContent = "Входим…";
+  setStatus("Входим…");
   signInWithEmailAndPassword(auth, $("email").value, $("pass").value)
-    .catch(() => { $("status").textContent = "Неверный email или пароль."; });
+    .catch(() => { setStatus("Неверный email или пароль. Проверьте и попробуйте ещё раз.", true); });
 });
 $("logout").onclick = () => signOut(auth);
 $("refresh").onclick = () => load();
@@ -96,11 +143,11 @@ $("refresh").onclick = () => load();
 onAuthStateChanged(auth, (user) => {
   $("login").classList.toggle("hide", !!user);
   $("panel").classList.toggle("hide", !user);
-  if (user) load(); else $("status").textContent = "Войдите, чтобы увидеть записи.";
+  if (user) load(); else setStatus("Войдите, чтобы увидеть записи.");
 });
 
 async function load() {
-  $("status").textContent = "Загружаем…";
+  setStatus("Загружаем…");
   try {
     const today = todayIso();
     const [bs, ss] = await Promise.all([
@@ -109,26 +156,29 @@ async function load() {
     ]);
     renderBookings(bs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((b) => b.date >= today && b.status !== "canceled"));
     renderBlocked(ss.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.blocked && s.date >= today));
-    $("status").textContent = "Вы вошли. Обновлено " + new Date().toLocaleTimeString().slice(0, 5);
+    setStatus("Вы вошли. Обновлено " + new Date().toLocaleTimeString().slice(0, 5));
   } catch (err) {
-    $("status").textContent = "Нет доступа. Этот аккаунт не добавлен как владелец.";
+    setStatus("Нет доступа. Этот аккаунт не добавлен как владелец.", true);
   }
 }
 
 function renderBookings(list) {
   const box = $("list"); box.innerHTML = "";
+  $("count").textContent = list.length;
   if (!list.length) { box.appendChild(el("p", "Записей пока нет.", "muted")); return; }
   list.sort((a, b) => (a.date + a.t).localeCompare(b.date + b.t));
   let last = "";
   for (const b of list) {
-    if (b.date !== last) { box.appendChild(el("div", b.date.split("-").reverse().join("."), "day")); last = b.date; }
-    const card = el("div", undefined, "card");
+    if (b.date !== last) { box.appendChild(el("h3", dayTitle(b.date), "day")); last = b.date; }
+    const card = el("div", undefined, "card booking");
+    const head = el("div", undefined, "head");
     const info = el("div");
-    info.appendChild(el("b", clock(b.t) + " · " + b.svc));
-    info.appendChild(el("div", (b.master ? "Мастер: " + b.master + " · " : "") + b.name, "muted"));
-    const tel = el("a", b.phone); tel.href = "tel:" + b.phone.replace(/[^\d+]/g, "");
-    const wa = el("a", " WhatsApp"); wa.href = "https://wa.me/" + b.phone.replace(/\D/g, "");
-    const line = el("div"); line.appendChild(tel); line.appendChild(wa); info.appendChild(line);
+    info.appendChild(el("b", b.name, "who"));
+    info.appendChild(el("div", b.svc));
+    info.appendChild(el("div", (b.master ? "Мастер: " + b.master + " · " : "") + b.phone, "muted"));
+    head.appendChild(el("div", clock(b.t), "time")); head.appendChild(info);
+    const tel = el("a", "Позвонить", "act"); tel.href = "tel:" + b.phone.replace(/[^\d+]/g, "");
+    const wa = el("a", "WhatsApp", "act"); wa.href = "https://wa.me/" + b.phone.replace(/\D/g, "");
     const cancel = el("button", "Отменить", "danger");
     cancel.onclick = async () => {
       if (!confirm("Отменить запись " + b.name + "?")) return;
@@ -137,7 +187,9 @@ function renderBookings(list) {
       batch.update(doc(db, "bookings", b.id), { status: "canceled" });
       await batch.commit(); load();
     };
-    card.appendChild(info); card.appendChild(cancel); box.appendChild(card);
+    const acts = el("div", undefined, "acts");
+    acts.appendChild(tel); acts.appendChild(wa); acts.appendChild(cancel);
+    card.appendChild(head); card.appendChild(acts); box.appendChild(card);
   }
 }
 
@@ -150,7 +202,7 @@ function renderBlocked(list) {
     const g = groups[k].sort((a, b) => a.t.localeCompare(b.t)), [date, m] = k.split("|");
     const who = (MASTERS.find((x) => x.id === m) || {}).name || "";
     const card = el("div", undefined, "card");
-    card.appendChild(el("div", date.split("-").reverse().join(".") + " · " + clock(g[0].t) + "–" + clock(g[g.length - 1].t) + (who ? " · " + who : "")));
+    card.appendChild(el("div", date.split("-").reverse().join(".") + " · " + clock(g[0].t) + "–" + clock(g[g.length - 1].t) + (who ? " · " + who : ""), "blocked-text"));
     const open = el("button", "Открыть", "danger");
     open.onclick = async () => {
       const batch = writeBatch(db);
@@ -164,7 +216,7 @@ function renderBlocked(list) {
 $("blockForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const date = $("bDate").value, from = mins($("bFrom").value), to = mins($("bTo").value);
-  if (!date || to <= from) { alert("Проверьте дату и время."); return; }
+  if (!date || to <= from) { alert("Проверьте дату и время: конец должен быть позже начала."); return; }
   const ids = mSel.value === "*" ? (MASTERS.length ? MASTERS.map((m) => m.id) : ["m1"]) : [mSel.value];
   try {
     const have = await getDocs(query(collection(db, "slots"), where("site", "==", SITE), where("date", "==", date)));
@@ -177,7 +229,7 @@ $("blockForm").addEventListener("submit", async (e) => {
     }
     if (n) await batch.commit();
     load();
-  } catch (err) { alert("Не удалось закрыть время."); }
+  } catch (err) { alert("Не удалось закрыть время. Проверьте интернет и попробуйте ещё раз."); }
 });
 </script>
 </body>
