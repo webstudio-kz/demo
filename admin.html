@@ -95,7 +95,7 @@ import { getFirestore, collection, query, where, getDocs, writeBatch, doc, setDo
 
 const FB = {"apiKey": "AIzaSyAinAyz_jK387vEeD6NWthVQPxN4p-5yUo", "authDomain": "webstudio-booking.firebaseapp.com", "projectId": "webstudio-booking", "messagingSenderId": "1064743757176", "appId": "1:1064743757176:web:f7d129da5a0bfdeea3548d"}, SITE = "barber-demo", SLOT = 30;
 const MASTERS = [{"id": "m1", "name": "Арман"}, {"id": "m2", "name": "Данияр"}, {"id": "m3", "name": "Ерлан"}];
-const BOT = null;
+const BOT = {"url": "https://webstudio-booking-bot.onrender.com", "username": "napominalnoesoob_bot"};
 const $ = (id) => document.getElementById(id);
 const pad = (n) => (n < 10 ? "0" : "") + n;
 const mins = (s) => +s.split(":")[0] * 60 + +s.split(":")[1];
