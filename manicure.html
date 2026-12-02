@@ -99,8 +99,8 @@
       <input type="hidden" name="date" id="date"><input type="hidden" name="time" id="time">
       <input name="name" placeholder="Ваше имя" required autocomplete="name">
       <input name="phone" type="tel" placeholder="Телефон" required autocomplete="tel">
-      <button class="btn" type="submit">Записаться через WhatsApp</button>
-      <p class="note" id="msg">Заявка откроется в WhatsApp, мы подтвердим запись там.</p>
+      <button class="btn" type="submit">Записаться</button>
+      <p class="note" id="msg">Время закрепится за вами сразу после нажатия.</p>
     </form></section>
   <section><h2>Вопросы</h2><details><summary>Сколько держится покрытие?</summary><p>В среднем 3–4 недели при правильном уходе.</p></details><details><summary>Можно ли прийти без записи?</summary><p>Лучше записаться заранее, но по свободным окнам принимаем и без записи.</p></details></section>
 
@@ -251,7 +251,7 @@
       ok.textContent = "✅ Вы записаны: " + label + " в " + time + (masterName(mid) ? ", мастер " + masterName(mid) : "") + ". ";
       var a = document.createElement("a");
       a.href = waLink(bookingText(f, masterName(mid), label, time)); a.target = "_blank";
-      a.textContent = "Отправить подтверждение в WhatsApp";
+      a.textContent = "Написать нам в WhatsApp (по желанию)";
       msg.appendChild(ok); msg.appendChild(a);
       form.reset(); Array.prototype.forEach.call(days.children, function (c) { c.classList.remove("on"); });
       times.innerHTML = ""; fDate.value = fTime.value = ""; curDay = null; btn.disabled = false;
