@@ -70,8 +70,10 @@
 
   <div id="panel" class="hide">
     <div class="row"><button id="refresh">Обновить</button><button id="logout">Выйти</button></div>
+    <div class="box" id="whoBox">
+      <label class="full">Показывать записи (и присылать в Telegram)<select id="tgWho"></select></label>
+    </div>
     <div id="tgBox" class="box hide">
-      <label class="full">Чьи записи присылать в Telegram<select id="tgWho"></select></label>
       <button id="tgBtn" type="button" class="full">Подключить Telegram</button>
       <p class="muted full" id="tgLink">Каждый мастер открывает свою ссылку на своём телефоне.</p>
     </div>
@@ -148,7 +150,10 @@ $("refresh").onclick = () => load();
 const tgWho = $("tgWho");
 tgWho.appendChild(Object.assign(el("option", "Все записи (владелец)"), { value: "" }));
 MASTERS.forEach((m) => tgWho.appendChild(Object.assign(el("option", "Только мастер " + m.name), { value: m.id })));
-tgWho.onchange = () => { $("tgLink").textContent = ""; }; // старая ссылка была для другого выбора
+if (!MASTERS.length) $("whoBox").classList.add("hide");
+let upcoming = [];
+const showBookings = () => renderBookings(upcoming.filter((b) => !tgWho.value || b.m === tgWho.value));
+tgWho.onchange = () => { $("tgLink").textContent = ""; showBookings(); }; // старая ссылка была для другого выбора
 if (BOT) $("tgBox").classList.remove("hide");
 $("tgBtn").onclick = async () => {
   const code = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -174,7 +179,8 @@ async function load() {
       getDocs(query(collection(db, "bookings"), where("site", "==", SITE))),
       getDocs(query(collection(db, "slots"), where("site", "==", SITE)))
     ]);
-    renderBookings(bs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((b) => b.date >= today && b.status !== "canceled"));
+    upcoming = bs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((b) => b.date >= today && b.status !== "canceled");
+    showBookings();
     renderBlocked(ss.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.blocked && s.date >= today));
     setStatus("Вы вошли. Обновлено " + new Date().toLocaleTimeString().slice(0, 5));
   } catch (err) {
