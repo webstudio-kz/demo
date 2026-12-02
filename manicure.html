@@ -215,7 +215,7 @@
   var days = document.getElementById("days"), times = document.getElementById("times");
   var fDate = document.getElementById("date"), fTime = document.getElementById("time");
   var msg = document.getElementById("msg"), svc = form.elements["service"], curDay = null;
-  var fs = null, db = null, ready = Promise.resolve(), taken = {};
+  var fs = null, db = null, ready = Promise.resolve(), taken = {}, unsub = null, loaded = false;
   // заголовок шага для полей имени и телефона
   var contactsLabel = document.createElement("label");
   contactsLabel.textContent = "Ваши контакты";
@@ -255,27 +255,40 @@
     }
     return null;
   }
-  function loadTaken() {
-    taken = {};
-    if (!db || !curDay) return Promise.resolve();
-    return fs.getDocs(fs.query(fs.collection(db, "slots"), fs.where("site", "==", SITE), fs.where("date", "==", iso(curDay))))
-      .then(function (s) { s.forEach(function (x) { var v = x.data(); taken[v.m + "|" + v.t] = true; }); })
-      .catch(function () {});
-  }
   function render() {
+    if (!curDay || !loaded) return;
+    var prev = fTime.value; // живое обновление не должно сбрасывать выбор посетителя
     times.innerHTML = ""; fTime.value = "";
-    if (!curDay) return;
     var now = new Date(), isToday = curDay.toDateString() === now.toDateString();
     var nowM = now.getHours() * 60 + now.getMinutes() + 30, n = 0, d = dur();
     for (var m = mins(OPEN); m + d <= mins(CLOSE); m += SLOT) {
       if (isToday && m < nowM) continue;
       if (!freeMaster(m, d)) continue;
-      (function (t) { chip(clock(t), function () { fTime.value = clock(t); }, times); })(m);
+      (function (t) {
+        chip(clock(t), function () { fTime.value = clock(t); }, times);
+        if (clock(t) === prev) { fTime.value = prev; times.lastChild.classList.add("on"); }
+      })(m);
       n++;
     }
     if (!n) times.textContent = "На этот день свободных слотов нет";
   }
-  function showTimes() { return ready.then(loadTaken).then(render); }
+  // подписка на занятые слоты выбранного дня: чужая запись пропадает из списка сразу
+  function showTimes() {
+    var day = curDay;
+    function stop() { if (unsub) { unsub(); unsub = null; } }
+    stop(); taken = {}; loaded = false; fTime.value = ""; times.textContent = "Загружаем время…";
+    return ready.then(function () {
+      if (day !== curDay) return;
+      stop();
+      if (!db) { loaded = true; render(); return; }
+      unsub = fs.onSnapshot(fs.query(fs.collection(db, "slots"), fs.where("site", "==", SITE), fs.where("date", "==", iso(day))),
+        function (s) {
+          taken = {}; s.forEach(function (x) { var v = x.data(); taken[v.m + "|" + v.t] = true; });
+          loaded = true; render();
+        },
+        function () { loaded = false; fTime.value = ""; times.textContent = "Не удалось загрузить время. Нажмите на день ещё раз."; });
+    });
+  }
   svc.addEventListener("change", render);
   if (form.elements["master"]) form.elements["master"].addEventListener("change", render);
   for (var i = 0; i < 7; i++) {
