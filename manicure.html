@@ -282,7 +282,10 @@
       stop();
       if (!db) { loaded = true; render(); return; }
       unsub = fs.onSnapshot(fs.query(fs.collection(db, "slots"), fs.where("site", "==", SITE), fs.where("date", "==", iso(day))),
+        { includeMetadataChanges: true },
         function (s) {
+          // без связи Firestore отдаёт пустой кэш, и всё выглядело бы свободным: ждём ответ сервера
+          if (s.metadata.fromCache) { if (!loaded) times.textContent = "Загружаем время… Проверьте интернет, если долго."; return; }
           taken = {}; s.forEach(function (x) { var v = x.data(); taken[v.m + "|" + v.t] = true; });
           loaded = true; render();
         },
