@@ -294,12 +294,28 @@
   }
   svc.addEventListener("change", render);
   if (form.elements["master"]) form.elements["master"].addEventListener("change", render);
-  for (var i = 0; i < 7; i++) {
-    (function (d) {
-      var label = WD[d.getDay()] + " " + pad(d.getDate()) + "." + pad(d.getMonth() + 1);
-      chip(label, function () { fDate.value = label; curDay = d; showTimes(); }, days);
-    })(new Date(Date.now() + i * 86400000));
+  // 7 ближайших дней; сегодня пропадает, когда записаться уже не на что
+  var firstDay = "";
+  function fillDays() {
+    var now = new Date();
+    var start = now.getHours() * 60 + now.getMinutes() + 30 > mins(CLOSE) - SLOT ? 1 : 0;
+    function day(i) { return new Date(now.getFullYear(), now.getMonth(), now.getDate() + start + i); }
+    if (iso(day(0)) === firstDay) { render(); return; } // тот же день: только убрать прошедшие часы
+    firstDay = iso(day(0)); days.innerHTML = "";
+    if (curDay) {
+      if (unsub) { unsub(); unsub = null; }
+      curDay = null; fDate.value = fTime.value = ""; times.innerHTML = "";
+    }
+    for (var i = 0; i < 7; i++) {
+      (function (d) {
+        var label = WD[d.getDay()] + " " + pad(d.getDate()) + "." + pad(d.getMonth() + 1);
+        chip(label, function () { fDate.value = label; curDay = d; showTimes(); }, days);
+      })(day(i));
+    }
   }
+  fillDays();
+  setInterval(fillDays, 60000); // страница может висеть открытой через полночь
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) fillDays(); });
   if (FB) {
     ready = Promise.all([
       import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
