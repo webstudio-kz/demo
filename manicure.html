@@ -141,13 +141,18 @@
   // запись со слотами
   var form = document.getElementById("bf");
   if (!form) return;
-  var OPEN = "10:00", CLOSE = "20:00", SLOT = 30;
+  var OPEN = "10:00", CLOSE = "20:00", SLOT = 30, SITE = "anna-manicure", FB = {"apiKey": "AIzaSyAinAyz_jK387vEeD6NWthVQPxN4p-5yUo", "authDomain": "webstudio-booking.firebaseapp.com", "projectId": "webstudio-booking", "messagingSenderId": "1064743757176", "appId": "1:1064743757176:web:f7d129da5a0bfdeea3548d"};
+  var MASTERS = [{"id": "m1", "name": "Айгерим"}, {"id": "m2", "name": "Дана"}, {"id": "m3", "name": "Алия"}];
   var WD = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
   var days = document.getElementById("days"), times = document.getElementById("times");
   var fDate = document.getElementById("date"), fTime = document.getElementById("time");
   var msg = document.getElementById("msg"), svc = form.elements["service"], curDay = null;
+  var fs = null, db = null, ready = Promise.resolve(), taken = {};
   function mins(s) { var p = s.split(":"); return +p[0] * 60 + +p[1]; }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function hhmm(m) { return pad(Math.floor(m / 60)) + pad(m % 60); }
+  function clock(m) { return pad(Math.floor(m / 60)) + ":" + pad(m % 60); }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function dur() { var o = svc.options[svc.selectedIndex]; return +(o.getAttribute("data-dur") || SLOT); }
   function chip(text, onclick, box) {
     var b = document.createElement("button");
@@ -158,33 +163,103 @@
     };
     box.appendChild(b);
   }
-  function showTimes() {
+  function masterIds() {
+    if (!MASTERS.length) return ["m1"];
+    var sel = form.elements["master"], i = sel ? sel.selectedIndex : 0;
+    return i <= 0 ? MASTERS.map(function (x) { return x.id; }) : [MASTERS[i - 1].id];
+  }
+  function masterName(id) {
+    for (var i = 0; i < MASTERS.length; i++) if (MASTERS[i].id === id) return MASTERS[i].name;
+    return "";
+  }
+  // первый свободный мастер на все слоты услуги, начиная с минуты m
+  function freeMaster(m, d) {
+    var ids = masterIds();
+    for (var k = 0; k < ids.length; k++) {
+      var ok = true;
+      for (var t = m; t < m + d; t += SLOT) if (taken[ids[k] + "|" + hhmm(t)]) ok = false;
+      if (ok) return ids[k];
+    }
+    return null;
+  }
+  function loadTaken() {
+    taken = {};
+    if (!db || !curDay) return Promise.resolve();
+    return fs.getDocs(fs.query(fs.collection(db, "slots"), fs.where("site", "==", SITE), fs.where("date", "==", iso(curDay))))
+      .then(function (s) { s.forEach(function (x) { var v = x.data(); taken[v.m + "|" + v.t] = true; }); })
+      .catch(function () {});
+  }
+  function render() {
     times.innerHTML = ""; fTime.value = "";
     if (!curDay) return;
     var now = new Date(), isToday = curDay.toDateString() === now.toDateString();
     var nowM = now.getHours() * 60 + now.getMinutes() + 30, n = 0, d = dur();
     for (var m = mins(OPEN); m + d <= mins(CLOSE); m += SLOT) {
       if (isToday && m < nowM) continue;
-      (function (t) { chip(t, function () { fTime.value = t; }, times); })(pad(Math.floor(m / 60)) + ":" + pad(m % 60));
+      if (!freeMaster(m, d)) continue;
+      (function (t) { chip(clock(t), function () { fTime.value = clock(t); }, times); })(m);
       n++;
     }
     if (!n) times.textContent = "На этот день свободных слотов нет";
   }
-  svc.addEventListener("change", showTimes);
+  function showTimes() { return ready.then(loadTaken).then(render); }
+  svc.addEventListener("change", render);
+  if (form.elements["master"]) form.elements["master"].addEventListener("change", render);
   for (var i = 0; i < 7; i++) {
     (function (d) {
       var label = WD[d.getDay()] + " " + pad(d.getDate()) + "." + pad(d.getMonth() + 1);
       chip(label, function () { fDate.value = label; curDay = d; showTimes(); }, days);
     })(new Date(Date.now() + i * 86400000));
   }
+  if (FB) {
+    ready = Promise.all([
+      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
+    ]).then(function (m) { fs = m[1]; db = fs.getFirestore(m[0].initializeApp(FB)); })
+      .catch(function () { db = null; });
+  }
+  function waLink(text) { return "https://wa.me/77009582051?text=" + encodeURIComponent(text); }
+  function bookingText(f, master, date, time) {
+    return "Здравствуйте! Записался(ась) онлайн: " + f["service"].value + (master ? ", мастер: " + master : "") +
+      ", " + date + " в " + time + ". Меня зовут " + f["name"].value + ", телефон " + f["phone"].value + ".";
+  }
   form.addEventListener("submit", function (e) {
     e.preventDefault();
+    var f = form.elements, btn = form.querySelector("button[type=submit]");
     if (!fDate.value || !fTime.value) { msg.textContent = "Выберите день и время"; return; }
-    var f = form.elements, master = f["master"] ? ", мастер: " + f["master"].value : "";
-    var text = "Здравствуйте! Хочу записаться: " + f["service"].value + master + ", " + fDate.value + " в " + fTime.value +
-      ". Меня зовут " + f["name"].value + ", телефон " + f["phone"].value + ".";
-    msg.textContent = "Открываем WhatsApp — нажмите «Отправить» в чате.";
-    window.open("https://wa.me/77009582051?text=" + encodeURIComponent(text), "_blank");
+    var label = fDate.value, time = fTime.value;
+    if (!db) { // без базы заявка уходит только в WhatsApp
+      msg.textContent = "Открываем WhatsApp — нажмите «Отправить» в чате.";
+      window.open(waLink(bookingText(f, f["master"] ? f["master"].value : "", label, time)), "_blank");
+      return;
+    }
+    var d = dur(), m = mins(time), mid = freeMaster(m, d);
+    if (!mid) { msg.textContent = "Это время уже занято, выберите другое."; showTimes(); return; }
+    var date = iso(curDay), ids = [];
+    for (var t = m; t < m + d; t += SLOT) ids.push(SITE + "_" + mid + "_" + date + "_" + hhmm(t));
+    var batch = fs.writeBatch(db);
+    ids.forEach(function (id, k) { batch.set(fs.doc(db, "slots", id), { site: SITE, m: mid, date: date, t: hhmm(m + k * SLOT), b: ids[0] }); });
+    batch.set(fs.doc(db, "bookings", ids[0]), {
+      site: SITE, m: mid, master: masterName(mid), date: date, t: hhmm(m), duration: d,
+      svc: f["service"].value.slice(0, 120), name: f["name"].value.trim().slice(0, 60),
+      phone: f["phone"].value.trim().slice(0, 30), slots: ids, status: "new", createdAt: fs.serverTimestamp()
+    });
+    btn.disabled = true; msg.textContent = "Записываем…";
+    batch.commit().then(function () {
+      msg.textContent = "";
+      var ok = document.createElement("span");
+      ok.textContent = "✅ Вы записаны: " + label + " в " + time + (masterName(mid) ? ", мастер " + masterName(mid) : "") + ". ";
+      var a = document.createElement("a");
+      a.href = waLink(bookingText(f, masterName(mid), label, time)); a.target = "_blank";
+      a.textContent = "Отправить подтверждение в WhatsApp";
+      msg.appendChild(ok); msg.appendChild(a);
+      form.reset(); Array.prototype.forEach.call(days.children, function (c) { c.classList.remove("on"); });
+      times.innerHTML = ""; fDate.value = fTime.value = ""; curDay = null; btn.disabled = false;
+    }).catch(function () {
+      btn.disabled = false;
+      msg.textContent = "Не удалось записаться: возможно, время только что заняли. Выберите другое.";
+      showTimes();
+    });
   });
 })();
 </script>

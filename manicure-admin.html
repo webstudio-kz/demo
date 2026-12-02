@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Записи — Nail Studio Demo</title>
+<style>
+  :root { --accent:#d6336c; --bg:#0b0b0d; --text:#f2f2f2; --muted:#a3a3ad; --card:#17171b; --line:#26262c; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;padding:16px}
+  .wrap{max-width:720px;margin:0 auto}
+  h1{font-size:22px;margin-bottom:4px}
+  h2{font-size:18px;margin:22px 0 8px}
+  .muted{color:var(--muted);font-size:14px}
+  input,select,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #2c2c33;background:var(--card);color:var(--text)}
+  button{cursor:pointer}
+  button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.danger{border-color:#7a2630;color:#ff8a94}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+  .day{margin-top:14px;font-weight:700}
+  a{color:var(--accent)}
+  .hide{display:none}
+  .canceled{opacity:.45;text-decoration:line-through}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Записи: Nail Studio Demo</h1>
+  <p class="muted" id="status">Войдите, чтобы увидеть записи.</p>
+
+  <form id="login" class="row" style="margin-top:12px">
+    <input type="email" id="email" placeholder="Email" required autocomplete="username">
+    <input type="password" id="pass" placeholder="Пароль" required autocomplete="current-password">
+    <button class="main" type="submit">Войти</button>
+  </form>
+
+  <div id="panel" class="hide">
+    <div class="row"><button id="refresh">Обновить</button><button id="logout">Выйти</button></div>
+    <h2>Ближайшие записи</h2>
+    <div id="list"></div>
+
+    <h2>Закрыть время</h2>
+    <p class="muted">Выходной, перерыв, отпуск. Клиенты не смогут записаться на это время.</p>
+    <form id="blockForm" class="row">
+      <select id="bMaster"></select>
+      <input type="date" id="bDate" required>
+      <input type="time" id="bFrom" value="10:00">
+      <input type="time" id="bTo" value="20:00">
+      <button class="main" type="submit">Закрыть</button>
+    </form>
+    <h2>Закрытые периоды</h2>
+    <div id="blocked"></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, where, getDocs, writeBatch, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const FB = {"apiKey": "AIzaSyAinAyz_jK387vEeD6NWthVQPxN4p-5yUo", "authDomain": "webstudio-booking.firebaseapp.com", "projectId": "webstudio-booking", "messagingSenderId": "1064743757176", "appId": "1:1064743757176:web:f7d129da5a0bfdeea3548d"}, SITE = "anna-manicure", SLOT = 30;
+const MASTERS = [{"id": "m1", "name": "Айгерим"}, {"id": "m2", "name": "Дана"}, {"id": "m3", "name": "Алия"}];
+const $ = (id) => document.getElementById(id);
+const pad = (n) => (n < 10 ? "0" : "") + n;
+const mins = (s) => +s.split(":")[0] * 60 + +s.split(":")[1];
+const hhmm = (m) => pad(Math.floor(m / 60)) + pad(m % 60);
+const clock = (t) => t.slice(0, 2) + ":" + t.slice(2);
+const todayIso = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+if (!FB) { $("status").textContent = "База записей не подключена."; $("login").classList.add("hide"); throw new Error("no firebase"); }
+const app = initializeApp(FB), auth = getAuth(app), db = getFirestore(app);
+
+const mSel = $("bMaster");
+mSel.appendChild(Object.assign(el("option", MASTERS.length ? "Все мастера" : "Основной мастер"), { value: "*" }));
+MASTERS.forEach((m) => mSel.appendChild(Object.assign(el("option", m.name), { value: m.id })));
+$("bDate").min = todayIso();
+
+$("login").addEventListener("submit", (e) => {
+  e.preventDefault();
+  $("status").textContent = "Входим…";
+  signInWithEmailAndPassword(auth, $("email").value, $("pass").value)
+    .catch(() => { $("status").textContent = "Неверный email или пароль."; });
+});
+$("logout").onclick = () => signOut(auth);
+$("refresh").onclick = () => load();
+
+onAuthStateChanged(auth, (user) => {
+  $("login").classList.toggle("hide", !!user);
+  $("panel").classList.toggle("hide", !user);
+  if (user) load(); else $("status").textContent = "Войдите, чтобы увидеть записи.";
+});
+
+async function load() {
+  $("status").textContent = "Загружаем…";
+  try {
+    const today = todayIso();
+    const [bs, ss] = await Promise.all([
+      getDocs(query(collection(db, "bookings"), where("site", "==", SITE))),
+      getDocs(query(collection(db, "slots"), where("site", "==", SITE)))
+    ]);
+    renderBookings(bs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((b) => b.date >= today && b.status !== "canceled"));
+    renderBlocked(ss.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.blocked && s.date >= today));
+    $("status").textContent = "Вы вошли. Обновлено " + new Date().toLocaleTimeString().slice(0, 5);
+  } catch (err) {
+    $("status").textContent = "Нет доступа. Этот аккаунт не добавлен как владелец.";
+  }
+}
+
+function renderBookings(list) {
+  const box = $("list"); box.innerHTML = "";
+  if (!list.length) { box.appendChild(el("p", "Записей пока нет.", "muted")); return; }
+  list.sort((a, b) => (a.date + a.t).localeCompare(b.date + b.t));
+  let last = "";
+  for (const b of list) {
+    if (b.date !== last) { box.appendChild(el("div", b.date.split("-").reverse().join("."), "day")); last = b.date; }
+    const card = el("div", undefined, "card");
+    const info = el("div");
+    info.appendChild(el("b", clock(b.t) + " · " + b.svc));
+    info.appendChild(el("div", (b.master ? "Мастер: " + b.master + " · " : "") + b.name, "muted"));
+    const tel = el("a", b.phone); tel.href = "tel:" + b.phone.replace(/[^\d+]/g, "");
+    const wa = el("a", " WhatsApp"); wa.href = "https://wa.me/" + b.phone.replace(/\D/g, "");
+    const line = el("div"); line.appendChild(tel); line.appendChild(wa); info.appendChild(line);
+    const cancel = el("button", "Отменить", "danger");
+    cancel.onclick = async () => {
+      if (!confirm("Отменить запись " + b.name + "?")) return;
+      const batch = writeBatch(db);
+      b.slots.forEach((id) => batch.delete(doc(db, "slots", id)));
+      batch.update(doc(db, "bookings", b.id), { status: "canceled" });
+      await batch.commit(); load();
+    };
+    card.appendChild(info); card.appendChild(cancel); box.appendChild(card);
+  }
+}
+
+function renderBlocked(list) {
+  const box = $("blocked"); box.innerHTML = "";
+  if (!list.length) { box.appendChild(el("p", "Закрытого времени нет.", "muted")); return; }
+  const groups = {};
+  list.forEach((s) => { (groups[s.date + "|" + s.m] = groups[s.date + "|" + s.m] || []).push(s); });
+  Object.keys(groups).sort().forEach((k) => {
+    const g = groups[k].sort((a, b) => a.t.localeCompare(b.t)), [date, m] = k.split("|");
+    const who = (MASTERS.find((x) => x.id === m) || {}).name || "";
+    const card = el("div", undefined, "card");
+    card.appendChild(el("div", date.split("-").reverse().join(".") + " · " + clock(g[0].t) + "–" + clock(g[g.length - 1].t) + (who ? " · " + who : "")));
+    const open = el("button", "Открыть", "danger");
+    open.onclick = async () => {
+      const batch = writeBatch(db);
+      g.forEach((s) => batch.delete(doc(db, "slots", s.id)));
+      await batch.commit(); load();
+    };
+    card.appendChild(open); box.appendChild(card);
+  });
+}
+
+$("blockForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const date = $("bDate").value, from = mins($("bFrom").value), to = mins($("bTo").value);
+  if (!date || to <= from) { alert("Проверьте дату и время."); return; }
+  const ids = mSel.value === "*" ? (MASTERS.length ? MASTERS.map((m) => m.id) : ["m1"]) : [mSel.value];
+  try {
+    const have = await getDocs(query(collection(db, "slots"), where("site", "==", SITE), where("date", "==", date)));
+    const exist = new Set(have.docs.map((d) => d.id));
+    const batch = writeBatch(db); let n = 0;
+    for (const m of ids) for (let t = from; t < to; t += SLOT) {
+      const id = SITE + "_" + m + "_" + date + "_" + hhmm(t);
+      if (exist.has(id)) continue;
+      batch.set(doc(db, "slots", id), { site: SITE, m, date, t: hhmm(t), blocked: true }); n++;
+    }
+    if (n) await batch.commit();
+    load();
+  } catch (err) { alert("Не удалось закрыть время."); }
+});
+</script>
+</body>
+</html>
