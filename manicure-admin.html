@@ -235,13 +235,17 @@ function renderBookings(list) {
 function renderBlocked(list) {
   const box = $("blocked"); box.innerHTML = "";
   if (!list.length) { box.appendChild(el("p", "Закрытого времени нет.", "muted")); return; }
-  const groups = {};
-  list.forEach((s) => { (groups[s.date + "|" + s.m] = groups[s.date + "|" + s.m] || []).push(s); });
-  Object.keys(groups).sort().forEach((k) => {
-    const g = groups[k].sort((a, b) => a.t.localeCompare(b.t)), [date, m] = k.split("|");
+  // соседние слоты одного дня и мастера = один период; перерывы в разное время показываются отдельно
+  const end = (s) => hhmm(mins(clock(s.t)) + SLOT), groups = [];
+  list.sort((a, b) => (a.date + a.m + a.t).localeCompare(b.date + b.m + b.t)).forEach((s) => {
+    const g = groups[groups.length - 1], prev = g && g[g.length - 1];
+    if (prev && prev.date === s.date && prev.m === s.m && end(prev) === s.t) g.push(s); else groups.push([s]);
+  });
+  groups.forEach((g) => {
+    const { date, m } = g[0];
     const who = (MASTERS.find((x) => x.id === m) || {}).name || "";
     const card = el("div", undefined, "card");
-    card.appendChild(el("div", date.split("-").reverse().join(".") + " · " + clock(g[0].t) + "–" + clock(g[g.length - 1].t) + (who ? " · " + who : ""), "blocked-text"));
+    card.appendChild(el("div", date.split("-").reverse().join(".") + " · " + clock(g[0].t) + "–" + clock(end(g[g.length - 1])) + (who ? " · " + who : ""), "blocked-text"));
     const open = el("button", "Открыть", "danger");
     open.onclick = async () => {
       const batch = writeBatch(db);
