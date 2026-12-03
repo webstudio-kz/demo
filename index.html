@@ -106,6 +106,10 @@
     body{padding-bottom:0}
     #bf{padding:24px}
   }
+  .lang{position:absolute;top:12px;right:12px;z-index:5;display:flex;gap:4px;padding:4px;border-radius:20px;background:rgba(0,0,0,.45)}
+  .lang button{font:inherit;font-size:14px;font-weight:700;min-height:34px;padding:4px 12px;border:0;border-radius:16px;background:transparent;color:#fff;cursor:pointer}
+  .lang button.on{background:var(--accent)}
+  header.hero{position:relative}
   @media(prefers-reduced-motion:reduce){
     html{scroll-behavior:auto}
     *{transition:none !important}
@@ -117,6 +121,7 @@
 <div class="promo">Первая стрижка со скидкой 10%</div>
 
 <header class="hero">
+  <div class="lang"><button type="button" data-lang="ru">РУС</button><button type="button" data-lang="kk">ҚАЗ</button></div>
   <img class="hero-img" src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=1600&amp;q=80&amp;fit=crop" alt="">
   <div class="wrap">
     <h1>Стрижка за 40 минут без очереди</h1>
@@ -177,6 +182,46 @@
 </div>
 
 <script>
+// язык: ?lang=kk в ссылке или выбор посетителя; переключение перезагружает страницу
+var LANG = "ru";
+(function () {
+  var KK = {"запись онлайн": "онлайн жазылу", "Записаться": "Жазылу", "Позвонить": "Қоңырау шалу", "Услуги и цены": "Қызметтер мен бағалар", "Все": "Барлығы", "Мастера": "Шеберлер", "Мастер": "Шебер", "Любой мастер": "Кез келген шебер", "Работы": "Жұмыстарымыз", "Отзывы": "Пікірлер", "Записаться онлайн": "Онлайн жазылу", "Услуга": "Қызмет", "День": "Күні", "Время": "Уақыты", "Ваше имя": "Атыңыз", "Телефон": "Телефон", "Ваши контакты": "Байланыс деректеріңіз", "Записаться через WhatsApp": "WhatsApp арқылы жазылу", "Время закрепится за вами сразу после нажатия.": "Түймені басқан бойда уақыт сізге бекітіледі.", "Заявка откроется в WhatsApp, мы подтвердим запись там.": "Өтінім WhatsApp-та ашылады, жазылуды сонда растаймыз.", "Вопросы": "Сұрақтар", "Контакты": "Байланыс", "Проложить маршрут": "Маршрут құру", "Загружаем время…": "Уақыт жүктелуде…", "Загружаем время… Проверьте интернет, если долго.": "Уақыт жүктелуде… Ұзақ болса, интернетті тексеріңіз.", "Не удалось загрузить время. Нажмите на день ещё раз.": "Уақытты жүктеу мүмкін болмады. Күнді қайта басыңыз.", "На этот день свободных слотов нет": "Бұл күнге бос уақыт жоқ", "Выберите день и время": "Күні мен уақытын таңдаңыз", "Это время уже занято, выберите другое.": "Бұл уақыт бос емес, басқасын таңдаңыз.", "Открываем WhatsApp — нажмите «Отправить» в чате.": "WhatsApp ашылуда — чатта «Жіберу» түймесін басыңыз.", "Записываем…": "Жазып жатырмыз…", "Не удалось записаться: возможно, время только что заняли. Выберите другое.": "Жазылу мүмкін болмады: бұл уақытты жаңа ғана алып қойған болуы мүмкін. Басқасын таңдаңыз.", "Не удалось отправить. Позвоните нам, и мы запишем.": "Жіберу мүмкін болмады. Бізге қоңырау шалыңыз, жазып қоямыз.", "С этого устройства уже 3 записи за сутки. Позвоните нам, и мы запишем.": "Бұл құрылғыдан бір тәулікте 3 рет жазылдыңыз. Бізге қоңырау шалыңыз, жазып қоямыз.", "Вы записаны:": "Сіз жазылдыңыз:", "мастер": "шебер", "Написать нам в WhatsApp (по желанию)": "WhatsApp-қа жазу (қаласаңыз)", "Напомнить мне в Telegram": "Telegram арқылы еске салу", "Здравствуйте! Записался(ась) онлайн:": "Сәлеметсіз бе! Онлайн жазылдым:", "Меня зовут": "Менің атым", "телефон": "телефоным", "Первая стрижка со скидкой 10%": "Алғашқы шаш қиюға 10% жеңілдік", "Стрижка за 40 минут без очереди": "Кезексіз, 40 минутта шаш қию", "Первое посещение со скидкой 10%": "Алғашқы келгенде 10% жеңілдік", "Маникюр, который держится 4 недели": "4 аптаға шыдайтын маникюр", "Алматы": "Алматы", "Стрижки": "Шаш қию", "Борода": "Сақал", "Комплексы": "Кешенді қызметтер", "Мужская стрижка": "Ерлерге шаш қию", "Экспресс (машинкой)": "Жылдам (машинкамен)", "Контур бороды": "Сақал контуры", "Коррекция бороды": "Сақалды түзеу", "Стрижка + борода": "Шаш + сақал", "VIP-комплекс": "VIP-кешен", "Топ-барбер, 8 лет": "Топ-барбер, 8 жыл", "Барбер, 5 лет": "Барбер, 5 жыл", "Барбер, 3 года": "Барбер, 3 жыл", "Топ-мастер, 8 лет": "Топ-шебер, 8 жыл", "Мастер, 5 лет": "Шебер, 5 жыл", "Мастер, 3 года": "Шебер, 3 жыл", "Маникюр": "Маникюр", "Педикюр": "Педикюр", "Наращивание": "Тырнақ өсіру", "Маникюр + гель-лак": "Маникюр + гель-лак", "Аппаратный маникюр": "Аппараттық маникюр", "Мужской маникюр": "Ерлер маникюрі", "Педикюр + гель-лак": "Педикюр + гель-лак", "Нужна ли предзапись?": "Алдын ала жазылу керек пе?", "Лучше записаться заранее, но по свободным окнам принимаем и без записи.": "Алдын ала жазылған дұрыс, бірақ бос уақыт болса, жазылусыз да қабылдаймыз.", "Можно ли оплатить картой или Kaspi?": "Картамен немесе Kaspi арқылы төлеуге бола ма?", "Да, принимаем наличные, карты и Kaspi.": "Иә, қолма-қол ақша, карта және Kaspi қабылдаймыз.", "Сколько держится покрытие?": "Жабын қанша уақытқа шыдайды?", "В среднем 3–4 недели при правильном уходе.": "Дұрыс күтім жасаса, орташа 3–4 апта.", "Можно ли прийти без записи?": "Жазылусыз келуге бола ма?", "Алматы, ул. Примерная 5": "Алматы, Примерная к-сі, 5", "Алматы, ул. Примерная, 1": "Алматы, Примерная к-сі, 1", "Ежедневно 10:00–21:00": "Күн сайын 10:00–21:00", "Ежедневно 10:00–20:00": "Күн сайын 10:00–20:00"};
+  var q = new URLSearchParams(location.search).get("lang");
+  try { LANG = q || localStorage.getItem("lang") || "ru"; } catch (e) { LANG = q || "ru"; }
+  if (LANG !== "kk") LANG = "ru";
+  function one(s) { return LANG === "kk" && Object.prototype.hasOwnProperty.call(KK, s) ? KK[s] : s; }
+  // составные строки: "Услуга — цена", "Название · слоган", "📍 адрес"
+  window.T = function (s) {
+    if (one(s) !== s) return one(s);
+    var icon = s.match(/^([^0-9A-Za-zА-Яа-яЁё«(]+\s)(.*)$/);
+    if (icon) return icon[1] + window.T(icon[2]);
+    if (s.indexOf(" · ") > 0) return s.split(" · ").map(window.T).join(" · ");
+    if (s.indexOf(" — ") > 0) return s.split(" — ").map(one).join(" — ");
+    return s;
+  };
+  Array.prototype.forEach.call(document.querySelectorAll(".lang button"), function (b) {
+    var l = b.getAttribute("data-lang");
+    if (l === LANG) b.classList.add("on");
+    b.onclick = function () {
+      try { localStorage.setItem("lang", l); } catch (e) {}
+      var u = new URL(location.href); u.searchParams.set("lang", l); location.replace(u);
+    };
+  });
+  if (LANG !== "kk") return;
+  document.documentElement.lang = "kk";
+  document.title = window.T(document.title);
+  // значения списков остаются русскими: по ним запись попадает в кабинет и бота
+  Array.prototype.forEach.call(document.querySelectorAll("option"), function (o) { o.setAttribute("value", o.textContent); });
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), nodes = [], n;
+  while ((n = walker.nextNode())) if (!/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) nodes.push(n);
+  nodes.forEach(function (x) {
+    var t = x.nodeValue.trim();
+    if (t) x.nodeValue = x.nodeValue.replace(t, function () { return window.T(t); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[placeholder]"), function (e) { e.placeholder = window.T(e.placeholder); });
+})();
+</script>
+<script>
 // мягкое появление секций при прокрутке (только то, что ниже экрана)
 (function () {
   if (!window.IntersectionObserver || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -210,14 +255,14 @@
   if (!form) return;
   var OPEN = "10:00", CLOSE = "21:00", SLOT = 30, SITE = "barber-demo", FB = {"apiKey": "AIzaSyAinAyz_jK387vEeD6NWthVQPxN4p-5yUo", "authDomain": "webstudio-booking.firebaseapp.com", "projectId": "webstudio-booking", "messagingSenderId": "1064743757176", "appId": "1:1064743757176:web:f7d129da5a0bfdeea3548d"}, BOT = {"url": "https://webstudio-booking-bot.onrender.com", "username": "napominalnoesoob_bot"};
   var MASTERS = [{"id": "m1", "name": "Арман"}, {"id": "m2", "name": "Данияр"}, {"id": "m3", "name": "Ерлан"}];
-  var WD = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+  var WD = LANG === "kk" ? ["Жс", "Дс", "Сс", "Ср", "Бс", "Жм", "Сб"] : ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
   var days = document.getElementById("days"), times = document.getElementById("times");
   var fDate = document.getElementById("date"), fTime = document.getElementById("time");
   var msg = document.getElementById("msg"), svc = form.elements["service"], curDay = null;
   var fs = null, db = null, ready = Promise.resolve(), taken = {}, unsub = null, loaded = false;
   // заголовок шага для полей имени и телефона
   var contactsLabel = document.createElement("label");
-  contactsLabel.textContent = "Ваши контакты";
+  contactsLabel.textContent = T("Ваши контакты");
   form.insertBefore(contactsLabel, form.elements["name"]);
   msg.setAttribute("aria-live", "polite");
   // защита от спама: поле-ловушка для ботов и не больше 3 записей в сутки с одного устройства
@@ -282,13 +327,13 @@
       })(m);
       n++;
     }
-    if (!n) times.textContent = "На этот день свободных слотов нет";
+    if (!n) times.textContent = T("На этот день свободных слотов нет");
   }
   // подписка на занятые слоты выбранного дня: чужая запись пропадает из списка сразу
   function showTimes() {
     var day = curDay;
     function stop() { if (unsub) { unsub(); unsub = null; } }
-    stop(); taken = {}; loaded = false; fTime.value = ""; times.textContent = "Загружаем время…";
+    stop(); taken = {}; loaded = false; fTime.value = ""; times.textContent = T("Загружаем время…");
     return ready.then(function () {
       if (day !== curDay) return;
       stop();
@@ -297,11 +342,11 @@
         { includeMetadataChanges: true },
         function (s) {
           // без связи Firestore отдаёт пустой кэш, и всё выглядело бы свободным: ждём ответ сервера
-          if (s.metadata.fromCache) { if (!loaded) times.textContent = "Загружаем время… Проверьте интернет, если долго."; return; }
+          if (s.metadata.fromCache) { if (!loaded) times.textContent = T("Загружаем время… Проверьте интернет, если долго."); return; }
           taken = {}; s.forEach(function (x) { var v = x.data(); taken[v.m + "|" + v.t] = true; });
           loaded = true; render();
         },
-        function () { loaded = false; fTime.value = ""; times.textContent = "Не удалось загрузить время. Нажмите на день ещё раз."; });
+        function () { loaded = false; fTime.value = ""; times.textContent = T("Не удалось загрузить время. Нажмите на день ещё раз."); });
     });
   }
   svc.addEventListener("change", render);
@@ -337,24 +382,24 @@
   }
   function waLink(text) { return "https://wa.me/77009582051?text=" + encodeURIComponent(text); }
   function bookingText(f, master, date, time) {
-    return "Здравствуйте! Записался(ась) онлайн: " + f["service"].value + (master ? ", мастер: " + master : "") +
-      ", " + date + " в " + time + ". Меня зовут " + f["name"].value + ", телефон " + f["phone"].value + ".";
+    return T("Здравствуйте! Записался(ась) онлайн:") + " " + T(f["service"].value) + (master ? ", " + T("мастер") + ": " + master : "") +
+      ", " + date + ", " + time + ". " + T("Меня зовут") + " " + f["name"].value + ", " + T("телефон") + " " + f["phone"].value + ".";
   }
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var f = form.elements, btn = form.querySelector("button[type=submit]");
     msg.dataset.state = "";
-    if (!fDate.value || !fTime.value) { msg.dataset.state = "err"; msg.textContent = "Выберите день и время"; return; }
+    if (!fDate.value || !fTime.value) { msg.dataset.state = "err"; msg.textContent = T("Выберите день и время"); return; }
     var label = fDate.value, time = fTime.value;
-    if (trap.value) { msg.dataset.state = "err"; msg.textContent = "Не удалось отправить. Позвоните нам, и мы запишем."; return; }
-    if (db && recent().length >= 3) { msg.dataset.state = "err"; msg.textContent = "С этого устройства уже 3 записи за сутки. Позвоните нам, и мы запишем."; return; }
+    if (trap.value) { msg.dataset.state = "err"; msg.textContent = T("Не удалось отправить. Позвоните нам, и мы запишем."); return; }
+    if (db && recent().length >= 3) { msg.dataset.state = "err"; msg.textContent = T("С этого устройства уже 3 записи за сутки. Позвоните нам, и мы запишем."); return; }
     if (!db) { // без базы заявка уходит только в WhatsApp
-      msg.textContent = "Открываем WhatsApp — нажмите «Отправить» в чате.";
+      msg.textContent = T("Открываем WhatsApp — нажмите «Отправить» в чате.");
       window.open(waLink(bookingText(f, f["master"] ? f["master"].value : "", label, time)), "_blank");
       return;
     }
     var d = dur(), m = mins(time), mid = freeMaster(m, d);
-    if (!mid) { msg.dataset.state = "err"; msg.textContent = "Это время уже занято, выберите другое."; showTimes(); return; }
+    if (!mid) { msg.dataset.state = "err"; msg.textContent = T("Это время уже занято, выберите другое."); showTimes(); return; }
     var date = iso(curDay), ids = [];
     for (var t = m; t < m + d; t += SLOT) ids.push(SITE + "_" + mid + "_" + date + "_" + hhmm(t));
     var batch = fs.writeBatch(db);
@@ -366,21 +411,21 @@
       svc: f["service"].value.slice(0, 120), name: f["name"].value.trim().slice(0, 60),
       phone: f["phone"].value.trim().slice(0, 30), slots: ids, status: "new", createdAt: fs.serverTimestamp()
     }));
-    btn.disabled = true; msg.textContent = "Записываем…";
+    btn.disabled = true; msg.textContent = T("Записываем…");
     batch.commit().then(function () {
       remember();
       msg.textContent = ""; msg.dataset.state = "ok";
       var ok = document.createElement("span");
-      ok.textContent = "✅ Вы записаны: " + label + " в " + time + (masterName(mid) ? ", мастер " + masterName(mid) : "") + ". ";
+      ok.textContent = "✅ " + T("Вы записаны:") + " " + label + ", " + time + (masterName(mid) ? ", " + T("мастер") + " " + masterName(mid) : "") + ". ";
       var a = document.createElement("a");
       a.href = waLink(bookingText(f, masterName(mid), label, time)); a.target = "_blank";
-      a.textContent = "Написать нам в WhatsApp (по желанию)";
+      a.textContent = T("Написать нам в WhatsApp (по желанию)");
       msg.appendChild(ok);
       if (BOT) {
         fetch(BOT.url + "/new", { method: "POST", body: ids[0], keepalive: true }).catch(function () {});
         var t = document.createElement("a");
         t.href = "https://t.me/" + BOT.username + "?start=c_" + rk; t.target = "_blank";
-        t.textContent = "Напомнить мне в Telegram";
+        t.textContent = T("Напомнить мне в Telegram");
         msg.appendChild(t);
       }
       msg.appendChild(a);
@@ -389,7 +434,7 @@
     }).catch(function () {
       btn.disabled = false;
       msg.dataset.state = "err";
-      msg.textContent = "Не удалось записаться: возможно, время только что заняли. Выберите другое.";
+      msg.textContent = T("Не удалось записаться: возможно, время только что заняли. Выберите другое.");
       showTimes();
     });
   });
