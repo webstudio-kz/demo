@@ -425,7 +425,7 @@ var LANG = "ru";
       if (BOT) {
         fetch(BOT.url + "/new", { method: "POST", body: ids[0], keepalive: true }).catch(function () {});
         var t = document.createElement("a");
-        t.href = "https://t.me/" + BOT.username + "?start=c_" + rk; t.target = "_blank";
+        t.href = "https://t.me/" + BOT.username + "?start=c_" + rk + (LANG === "kk" ? "_kk" : ""); t.target = "_blank";
         t.textContent = T("Напомнить мне в Telegram");
         msg.appendChild(t);
       }
