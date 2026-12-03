@@ -221,6 +221,19 @@
   contactsLabel.textContent = "Ваши контакты";
   form.insertBefore(contactsLabel, form.elements["name"]);
   msg.setAttribute("aria-live", "polite");
+  // защита от спама: поле-ловушка для ботов и не больше 3 записей в сутки с одного устройства
+  var trap = document.createElement("input");
+  trap.name = "hp_x7"; trap.tabIndex = -1; trap.autocomplete = "off"; trap.setAttribute("aria-hidden", "true");
+  trap.style.cssText = "position:absolute;left:-9999px;width:1px;height:1px;opacity:0";
+  form.appendChild(trap);
+  function recent() {
+    try {
+      return JSON.parse(localStorage.getItem("bk_" + SITE) || "[]").filter(function (t) { return Date.now() - t < 86400000; });
+    } catch (e) { return []; }
+  }
+  function remember() {
+    try { localStorage.setItem("bk_" + SITE, JSON.stringify(recent().concat(Date.now()))); } catch (e) {}
+  }
   function mins(s) { var p = s.split(":"); return +p[0] * 60 + +p[1]; }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function hhmm(m) { return pad(Math.floor(m / 60)) + pad(m % 60); }
@@ -334,6 +347,8 @@
     msg.dataset.state = "";
     if (!fDate.value || !fTime.value) { msg.dataset.state = "err"; msg.textContent = "Выберите день и время"; return; }
     var label = fDate.value, time = fTime.value;
+    if (trap.value) { msg.dataset.state = "err"; msg.textContent = "Не удалось отправить. Позвоните нам, и мы запишем."; return; }
+    if (db && recent().length >= 3) { msg.dataset.state = "err"; msg.textContent = "С этого устройства уже 3 записи за сутки. Позвоните нам, и мы запишем."; return; }
     if (!db) { // без базы заявка уходит только в WhatsApp
       msg.textContent = "Открываем WhatsApp — нажмите «Отправить» в чате.";
       window.open(waLink(bookingText(f, f["master"] ? f["master"].value : "", label, time)), "_blank");
@@ -354,6 +369,7 @@
     }));
     btn.disabled = true; msg.textContent = "Записываем…";
     batch.commit().then(function () {
+      remember();
       msg.textContent = ""; msg.dataset.state = "ok";
       var ok = document.createElement("span");
       ok.textContent = "✅ Вы записаны: " + label + " в " + time + (masterName(mid) ? ", мастер " + masterName(mid) : "") + ". ";

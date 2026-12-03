@@ -97,7 +97,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, getDocs, writeBatch, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, query, where, getDocs, writeBatch, runTransaction, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const FB = {"apiKey": "AIzaSyAinAyz_jK387vEeD6NWthVQPxN4p-5yUo", "authDomain": "webstudio-booking.firebaseapp.com", "projectId": "webstudio-booking", "messagingSenderId": "1064743757176", "appId": "1:1064743757176:web:f7d129da5a0bfdeea3548d"}, SITE = "anna-manicure", SLOT = 30;
 const MASTERS = [{"id": "m1", "name": "Айгерим"}, {"id": "m2", "name": "Дана"}, {"id": "m3", "name": "Алия"}];
@@ -211,11 +211,19 @@ function renderBookings(list) {
     const cancel = el("button", "Отменить", "danger");
     cancel.onclick = async () => {
       if (!confirm("Отменить запись " + b.name + "?")) return;
-      const batch = writeBatch(db);
-      b.slots.forEach((id) => batch.delete(doc(db, "slots", id)));
-      batch.update(doc(db, "bookings", b.id), { status: "canceled" });
-      await batch.commit();
-      if (BOT) fetch(BOT.url + "/cancel", { method: "POST", body: b.id, keepalive: true }).catch(() => {});
+      // клиент мог уже отменить сам, а время занять другой: перечитываем и удаляем только слоты этой записи
+      let done = false;
+      try {
+        done = await runTransaction(db, async (tx) => {
+          const ref = doc(db, "bookings", b.id), now = await tx.get(ref);
+          if (!now.exists() || now.data().status !== "new") return false;
+          const slots = await Promise.all(b.slots.map((id) => tx.get(doc(db, "slots", id))));
+          slots.forEach((s) => { if (s.exists() && s.data().b === b.id) tx.delete(s.ref); });
+          tx.update(ref, { status: "canceled" });
+          return true;
+        });
+      } catch (err) { alert("Не получилось отменить. Проверьте интернет и попробуйте ещё раз."); }
+      if (done && BOT) fetch(BOT.url + "/cancel", { method: "POST", body: b.id, keepalive: true }).catch(() => {});
       load();
     };
     const acts = el("div", undefined, "acts");
